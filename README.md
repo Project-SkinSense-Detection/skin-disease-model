@@ -10,7 +10,7 @@ The Skin Disease Model project implements a custom TensorFlow image classifier t
 - `README.md` — repository overview
 - `skin-disease-capstone.ipynb` — interactive notebook containing data loading, model definition, training loop, TensorBoard logging, and evaluation
 - `assets/` — exported image snapshots from TensorBoard (training/validation curves, confusion matrix snapshots)
-- `logs/` — TensorBoard event logs (open with `tensorboard --logdir logs/`)
+- `logs/radient` — TensorBoard event logs (open with `tensorboard --logdir logs/gradient`)
 
 ## Model architecture (from `skin-disease-capstone.ipynb`)
 
@@ -76,7 +76,7 @@ Below are the exported image snapshots from `assets/` capturing the key training
 Run TensorBoard from the repository root and point it at `logs/`:
 
 ```bash
-tensorboard --logdir logs/ --port 6006
+tensorboard --logdir logs/gradient --port 6006
 ```
 
 Open `http://localhost:6006` and inspect `Scalars` (loss/accuracy) and `Images` (if logged). The `assets/` folder contains exported PNGs for quick reference.
