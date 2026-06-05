@@ -70,7 +70,7 @@ Below are the exported image snapshots from `assets/` capturing the key training
 ![Test Confusion_matrix](assets/confusion_matrix.png)
 
 ## Best Model
-![best_model](https://drive.google.com/file/d/1Yiw_CFF9WjDFPOs1LtS4r5kQ9U9e_Ia5/view?usp=drive_link)
+[best_model](https://drive.google.com/file/d/1Yiw_CFF9WjDFPOs1LtS4r5kQ9U9e_Ia5/view?usp=drive_link)
 
 ## How to inspect logs locally
 
