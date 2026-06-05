@@ -10,44 +10,38 @@ The Skin Disease Model project implements a custom TensorFlow image classifier t
 - `README.md` — repository overview
 - `skin-disease-capstone.ipynb` — interactive notebook containing data loading, model definition, training loop, TensorBoard logging, and evaluation
 - `assets/` — exported image snapshots from TensorBoard (training/validation curves, confusion matrix snapshots)
-- `logs/radient` — TensorBoard event logs (open with `tensorboard --logdir logs/gradient`)
+- `logs/gradient` — TensorBoard event logs (open with `tensorboard --logdir logs/gradient`)
 
 ## Model architecture (from `skin-disease-capstone.ipynb`)
 
-- Input preprocessing: `Rescaling(1./255)` applied to raw RGB images (target size 224×224).
-- Custom building blocks:
-  - `CustomConv`: lightweight Conv2D + BatchNormalization + ReLU.
-  - `CustomDense`: small custom dense layer wrapper exposing `units` and `activation`.
-- Convolutional stack:
-  1. `CustomConv(filters=32)` → MaxPool
-  2. `CustomConv(filters=64)` → MaxPool
-  3. `CustomConv(filters=128)` → MaxPool
-  4. `CustomConv(filters=256)` → MaxPool
-  5. `CustomConv(filters=512)`
-- Sequence & attention:
-  - Feature map is reshaped to sequence form `[batch, h*w, c]` and passed through a `MultiHeadAttention(num_heads=4, key_dim=128)` layer.
-  - Global pooling: `GlobalAveragePooling1D` over attention outputs.
-- Dense head:
-  - `CustomDense(256)` → `Dropout(0.2)`
-  - `CustomDense(128)` → `Dropout(0.2)`
-  - `CustomDense(64)` → `CustomDense(32)`
-  - Final classifier: `CustomDense(num_classes=15)` producing logits (softmax applied at prediction time).
+- Base model: `EfficientNetB0` (pre-trained on ImageNet) used as a feature extractor with `include_top=False` and `input_shape=(224, 224, 3)`.
+- Wrapper: `CustomEfficientNet` class that composes the base EfficientNet with a lightweight custom classification head.
+- Classification head:
+  - `GlobalAveragePooling2D` pooling layer.
+  - `Dropout(0.2)` top dropout.
+  - Final `CustomDense(num_classes=15)` producing logits (softmax applied at inference).
+- Other components defined in the notebook:
+  - `CustomDense` — small dense-layer wrapper used for the final prediction layer.
+  - `CustomCategoricalEntropy` — loss wrapper that one-hot encodes targets and clips predictions.
 
-Notes: the model is registered as `ImageClassifierModel` in the notebook and uses a custom categorical cross-entropy loss (`CustomCategoricalEntropy`) and several callbacks (`CustomEarlyStop`, `AdaptiveLearningRate`, `ModelCheckpoint`).
+Notes: the `CustomEfficientNet` model is registered with Keras serialization decorators in the notebook and returns raw logits from the final `CustomDense` layer.
+
 
 ## Training configuration (as used in the notebook)
 
-- Dataset: loaded via `image_dataset_from_directory` with `image_size=(224, 224)` and `crop_to_aspect_ratio=True`.
-- Batch size: 32
-- Image size: 224 × 224
-- Optimizer: `Adam` with initial learning rate `1e-3` (set when `model.compile` is called).
-- Loss: `CustomCategoricalEntropy` (wrapper around categorical cross-entropy with clamping)
-- Metrics: `SparseCategoricalAccuracy` for train/val/test
+- Dataset: loaded via `image_dataset_from_directory` with `image_size=(224, 224)`, `crop_to_aspect_ratio=True`, and `seed=42`.
+- Batch size: `BATCH_SIZE = 32`.
+- Image size: `SIZE = 224`.
+- Loss: `CustomCategoricalEntropy(num_classes=15)` — one-hot wrapper around categorical cross-entropy with clipping.
+- Metrics: `SparseCategoricalAccuracy` (logged as `train_accuracy` / `val_accuracy`).
+- Optimizers / training phases:
+  - Phase 1 (WarmUp): base EfficientNet frozen, `optimizer = Adam(learning_rate=1e-3)`, trained for `epochs=5`.
+  - Phase 2 (Fine-tune): base EfficientNet unfrozen, `fine_tune_optimizer = Adam(learning_rate=1e-5)`, trained for `epochs=15`.
 - Callbacks:
-  - `CustomEarlyStop(target_accuracy=0.95)` — stops if train accuracy reaches 95%
-  - `AdaptiveLearningRate(factor=0.5, patience=3, min_lr=1e-6, max_lr=1e-2)` — reduces LR on plateau
-  - `ModelCheckpoint(filepath="best_model.keras", monitor="val_accuracy", save_best_only=True)`
-- Training loop: custom training loop implemented in `model_training(...)` and invoked with `epochs=30` in the notebook (training writes scalars to `logs/gradient/<timestamp>/train` and `.../val`).
+  - `CustomEarlyStop(target_accuracy=0.95)` — stops training if accuracy reaches 95%.
+  - `AdaptiveLearningRate(factor=0.5, patience=3, min_lr=1e-6, max_lr=1e-2)` — reduces LR when validation loss plateaus.
+  - `ModelCheckpoint(filepath='best_model_eff.keras', monitor='val_loss', mode='min', save_best_only=True, verbose=1)` — saves the best model by validation loss.
+- Training loop: the notebook uses a custom `model_training(model, train_ds, val_ds, optimizer, epochs=...)` function that runs a manual training/validation loop and writes TensorBoard summaries to `logs/gradient/<timestamp>/{train,val}`.
 
 ## Results (training / validation / test)
 
@@ -70,6 +64,13 @@ Below are the exported image snapshots from `assets/` capturing the key training
 ### Validation accuracy
 
 ![Validation accuracy](assets/val_acc.png)
+
+## Test Report
+![Test Report](assets/classification_report.png)
+![Test Confusion_matrix](assets/confusion_matrix.png)
+
+## Best Model
+![best_model](https://drive.google.com/file/d/1Yiw_CFF9WjDFPOs1LtS4r5kQ9U9e_Ia5/view?usp=drive_link)
 
 ## How to inspect logs locally
 
